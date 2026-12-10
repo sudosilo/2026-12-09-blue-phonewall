@@ -25,7 +25,7 @@ class FlowWallpaperService : WallpaperService() {
         private val tick = object : Runnable {
             override fun run() {
                 frame()
-                if (visible) handler.postDelayed(this, if (live) 33L else 1000L)
+                if (visible) handler.postDelayed(this, if (live) 16L else 1000L)
             }
         }
         private val checker = Thread {
@@ -75,7 +75,7 @@ class FlowWallpaperService : WallpaperService() {
         private fun frame() {
             if (w == 0 || h == 0) return
             val holder = surfaceHolder
-            val c = try { holder.lockCanvas() } catch (e: Exception) { null } ?: return
+            val c = try { if (android.os.Build.VERSION.SDK_INT >= 26) holder.lockHardwareCanvas() else holder.lockCanvas() } catch (e: Exception) { try { holder.lockCanvas() } catch (e2: Exception) { null } } ?: return
             try {
                 val ms = if (live) System.currentTimeMillis() else frozenMs
                 renderer.draw(c, w, h, FlowPrefs.slot(this@FlowWallpaperService), FlowPrefs.count(this@FlowWallpaperService), ms, live)

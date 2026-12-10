@@ -1,7 +1,6 @@
 package wtf.mohave.phonewall
 
 import android.content.Context
-import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -45,8 +44,10 @@ class FlowRenderer(private val density: Float) {
     private val bg = Paint()
     private val haze = Paint()
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = 16f * density; strokeCap = Paint.Cap.ROUND
-        maskFilter = BlurMaskFilter(10f * density, BlurMaskFilter.Blur.NORMAL)
+        style = Paint.Style.STROKE; strokeWidth = 22f * density; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+    }
+    private val glow2 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 10f * density; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
     }
     private val core = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = 3f * density; strokeCap = Paint.Cap.ROUND
@@ -54,9 +55,7 @@ class FlowRenderer(private val density: Float) {
     private val spark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND
     }
-    private val sparkHead = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        maskFilter = BlurMaskFilter(14f * density, BlurMaskFilter.Blur.NORMAL)
-    }
+    private val sparkHead = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
 
     private class Ribbon(
@@ -113,18 +112,20 @@ class FlowRenderer(private val density: Float) {
                 if (first) { path.moveTo(x, y); first = false } else path.lineTo(x, y)
                 x += step
             }
-            glow.color = Color.argb(90, Color.red(r.tint), Color.green(r.tint), Color.blue(r.tint))
+            glow.color = Color.argb(28, Color.red(r.tint), Color.green(r.tint), Color.blue(r.tint))
+            glow2.color = Color.argb(60, Color.red(r.tint), Color.green(r.tint), Color.blue(r.tint))
             core.color = Color.argb(215, Color.red(r.tint), Color.green(r.tint), Color.blue(r.tint))
             c.drawPath(path, glow)
+            c.drawPath(path, glow2)
             c.drawPath(path, core)
 
             if (!live) continue
             val cycle = span + 1.6
-            val raw = (ts * r.sparkSpeed + r.sparkOffset) / cycle
+            val raw = (ts * r.sparkSpeed * 0.5 + r.sparkOffset) / cycle
             val frac = raw - floor(raw)
             val head = if (r.sparkDir > 0) frac * cycle - 0.8 else span + 0.8 - frac * cycle
             val tail = 0.45
-            val segs = 24
+            val segs = 48
             for (i in 0 until segs) {
                 val f0 = i / segs.toDouble()
                 val f1 = (i + 1) / segs.toDouble()
@@ -139,8 +140,13 @@ class FlowRenderer(private val density: Float) {
             }
             val hx = ((head - x0) * w).toFloat()
             if (hx > -40 && hx < w + 40) {
-                sparkHead.color = Color.argb(230, 235, 245, 255)
-                c.drawCircle(hx, ribbonY(r, head, t, h), 9f * density, sparkHead)
+                val hy = ribbonY(r, head, t, h)
+                sparkHead.color = Color.argb(40, 235, 245, 255)
+                c.drawCircle(hx, hy, 16f * density, sparkHead)
+                sparkHead.color = Color.argb(90, 235, 245, 255)
+                c.drawCircle(hx, hy, 9f * density, sparkHead)
+                sparkHead.color = Color.argb(240, 255, 255, 255)
+                c.drawCircle(hx, hy, 4.5f * density, sparkHead)
             }
         }
     }
