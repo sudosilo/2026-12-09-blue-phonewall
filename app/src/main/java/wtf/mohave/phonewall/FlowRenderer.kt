@@ -80,20 +80,67 @@ class FlowRenderer(private val density: Float) {
         return ((r.base + r.amp * sin(a) + r.amp * 0.3 * sin(b)) * h).toFloat()
     }
 
+    private val terr = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val front = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
+    private val tpath = Path()
+
+    private fun borderX(seam: Int, gy: Double, t: Double): Double {
+        val base = (seam + 1) * (1.0 + gap) - gap / 2
+        val ph = seam * 2.1
+        val push = 0.30 * sin(t * 2 * PI / 20.0 + ph) + 0.08 * sin(t * 2 * PI / 7.3 + ph * 1.3)
+        val wave = 0.05 * sin(gy * 7.0 + t * 1.6 + ph) + 0.025 * sin(gy * 17.0 - t * 2.3)
+        return base + push + wave
+    }
+
+    private fun drawTerritory(c: Canvas, w: Int, h: Int, x0: Double, seam: Int, t: Double, neighbor: Int, own: Int, leftSide: Boolean) {
+        tpath.reset()
+        val step = (8f * density).coerceAtLeast(6f)
+        val edgeX = if (leftSide) -50f else w + 50f
+        tpath.moveTo(edgeX, -10f)
+        var y = -10f
+        var anyIn = false
+        while (y <= h + 10f) {
+            val bx = ((borderX(seam, y / w.toDouble(), t) - x0) * w).toFloat()
+            if (bx > -60f && bx < w + 60f) anyIn = true
+            tpath.lineTo(bx, y)
+            y += step
+        }
+        tpath.lineTo(edgeX, h + 10f)
+        tpath.close()
+        if (!anyIn) {
+            val bx = ((borderX(seam, 0.0, t) - x0) * w).toFloat()
+            if ((leftSide && bx < 0) || (!leftSide && bx > w)) return
+        }
+        terr.color = neighbor
+        c.drawPath(tpath, terr)
+        val mid = mix(neighbor, own, 0.5f)
+        front.color = Color.argb(110, Color.red(mid), Color.green(mid), Color.blue(mid))
+        front.strokeWidth = 34f * density
+        tpath.reset()
+        y = -10f
+        var first = true
+        while (y <= h + 10f) {
+            val bx = ((borderX(seam, y / w.toDouble(), t) - x0) * w).toFloat()
+            if (first) { tpath.moveTo(bx, y); first = false } else tpath.lineTo(bx, y)
+            y += step
+        }
+        c.drawPath(tpath, front)
+        front.strokeWidth = 14f * density
+        front.color = Color.argb(150, Color.red(mid), Color.green(mid), Color.blue(mid))
+        c.drawPath(tpath, front)
+    }
+
     fun drawBackground(c: Canvas, w: Int, h: Int, slot: Int, count: Int, t: Double, live: Boolean) {
         val own = colorFor(slot, count)
-        val left = if (slot > 0) mix(colorFor(slot - 1, count), own, 0.5f) else own
-        val right = if (slot < count - 1) mix(own, colorFor(slot + 1, count), 0.5f) else own
-        val e = (0.22 + 0.115 * sin(t * 0.7)).toFloat()
-        val e2 = (0.22 + 0.115 * sin(t * 0.7 + 2.0)).toFloat()
-        bg.shader = LinearGradient(0f, 0f, w.toFloat(), 0f,
-            intArrayOf(left, own, own, right), floatArrayOf(0f, e, 1f - e2, 1f), Shader.TileMode.CLAMP)
-        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bg)
+        c.drawColor(own)
+        val x0 = slot * (1.0 + gap)
+        val tt = t * 5.0
+        if (slot > 0) drawTerritory(c, w, h, x0, slot - 1, tt, colorFor(slot - 1, count), own, true)
+        if (slot < count - 1) drawTerritory(c, w, h, x0, slot, tt, colorFor(slot + 1, count), own, false)
         haze.shader = LinearGradient(0f, 0f, 0f, h.toFloat(),
             intArrayOf(Color.argb(70, 255, 255, 255), Color.argb(0, 255, 255, 255), Color.argb(40, 0, 0, 0)),
             floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), haze)
-
         if (!live) {
             c.drawColor(Color.argb(70, 255, 255, 255))
         }
