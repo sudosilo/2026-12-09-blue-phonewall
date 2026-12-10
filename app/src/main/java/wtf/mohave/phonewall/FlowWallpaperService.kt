@@ -16,6 +16,7 @@ class FlowWallpaperService : WallpaperService() {
     inner class FlowEngine : Engine() {
         private val handler = Handler(Looper.getMainLooper())
         private val renderer = FlowRenderer(resources.displayMetrics.density)
+        private val tiles = TileRenderer(resources.displayMetrics.density, renderer)
         @Volatile private var live = false
         @Volatile private var frozenMs = ClockSync.now()
         @Volatile private var checking = true
@@ -79,7 +80,9 @@ class FlowWallpaperService : WallpaperService() {
             val c = try { if (android.os.Build.VERSION.SDK_INT >= 26) holder.lockHardwareCanvas() else holder.lockCanvas() } catch (e: Exception) { try { holder.lockCanvas() } catch (e2: Exception) { null } } ?: return
             try {
                 val ms = if (live) ClockSync.now() else frozenMs
-                renderer.draw(c, w, h, FlowPrefs.slot(this@FlowWallpaperService), FlowPrefs.count(this@FlowWallpaperService), ms, live)
+                val ctx = this@FlowWallpaperService
+                if (FlowPrefs.mode(ctx) == 1) tiles.draw(c, w, h, FlowPrefs.slot(ctx), FlowPrefs.count(ctx), ms, live)
+                else renderer.draw(c, w, h, FlowPrefs.slot(ctx), FlowPrefs.count(ctx), ms, live)
             } finally {
                 holder.unlockCanvasAndPost(c)
             }

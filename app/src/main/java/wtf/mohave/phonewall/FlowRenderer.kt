@@ -20,6 +20,8 @@ object FlowPrefs {
     val NAMES = arrayOf("Orange", "Blue", "Green", "Purple", "Red", "Yellow")
     fun slot(c: Context) = c.getSharedPreferences(FILE, 0).getInt("slot", 0)
     fun count(c: Context) = c.getSharedPreferences(FILE, 0).getInt("count", 3)
+    fun mode(c: Context) = c.getSharedPreferences(FILE, 0).getInt("mode", 0)
+    fun saveMode(c: Context, m: Int) { c.getSharedPreferences(FILE, 0).edit().putInt("mode", m).apply() }
     fun save(c: Context, slot: Int, count: Int) {
         c.getSharedPreferences(FILE, 0).edit().putInt("slot", slot).putInt("count", count).apply()
     }
@@ -63,13 +65,13 @@ class FlowRenderer(private val density: Float) {
         val sparkSpeed: Double, val sparkOffset: Double, val sparkDir: Int, val tint: Int
     )
 
-    private fun mix(a: Int, b: Int, u: Float): Int = Color.rgb(
+    fun mix(a: Int, b: Int, u: Float): Int = Color.rgb(
         (Color.red(a) + (Color.red(b) - Color.red(a)) * u).toInt(),
         (Color.green(a) + (Color.green(b) - Color.green(a)) * u).toInt(),
         (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * u).toInt()
     )
 
-    private fun colorFor(slot: Int, count: Int): Int =
+    fun colorFor(slot: Int, count: Int): Int =
         FlowPrefs.PALETTE[((slot % FlowPrefs.PALETTE.size) + FlowPrefs.PALETTE.size) % FlowPrefs.PALETTE.size]
 
     private fun ribbonY(r: Ribbon, gx: Double, t: Double, h: Int): Float {
@@ -78,11 +80,7 @@ class FlowRenderer(private val density: Float) {
         return ((r.base + r.amp * sin(a) + r.amp * 0.3 * sin(b)) * h).toFloat()
     }
 
-    fun draw(c: Canvas, w: Int, h: Int, slotIn: Int, countIn: Int, ms: Long, live: Boolean = true) {
-        val count = countIn.coerceAtLeast(1)
-        val slot = slotIn.coerceIn(0, count - 1)
-        val ts = (ms % 3_600_000_000L) / 1000.0
-        val t = ts * 0.2
+    fun drawBackground(c: Canvas, w: Int, h: Int, slot: Int, count: Int, t: Double, live: Boolean) {
         val own = colorFor(slot, count)
         val left = if (slot > 0) mix(colorFor(slot - 1, count), own, 0.5f) else own
         val right = if (slot < count - 1) mix(own, colorFor(slot + 1, count), 0.5f) else own
@@ -99,6 +97,14 @@ class FlowRenderer(private val density: Float) {
         if (!live) {
             c.drawColor(Color.argb(70, 255, 255, 255))
         }
+    }
+
+    fun draw(c: Canvas, w: Int, h: Int, slotIn: Int, countIn: Int, ms: Long, live: Boolean = true) {
+        val count = countIn.coerceAtLeast(1)
+        val slot = slotIn.coerceIn(0, count - 1)
+        val ts = (ms % 3_600_000_000L) / 1000.0
+        val t = ts * 0.2
+        drawBackground(c, w, h, slot, count, t, live)
         val x0 = slot * (1.0 + gap)
         val span = count * (1.0 + gap) - gap
         val step = (6f * density).coerceAtLeast(4f)

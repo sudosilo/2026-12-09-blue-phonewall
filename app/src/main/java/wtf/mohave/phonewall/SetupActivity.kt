@@ -22,6 +22,7 @@ class SetupActivity : Activity() {
         if (i != null && i.hasExtra("slot")) {
             val count = i.getIntExtra("count", FlowPrefs.count(this)).coerceIn(1, 6)
             FlowPrefs.save(this, i.getIntExtra("slot", 0).coerceIn(0, count - 1), count)
+            if (i.hasExtra("mode")) FlowPrefs.saveMode(this, i.getIntExtra("mode", 1))
             if (i.getBooleanExtra("apply", false)) { applyWallpaper(); }
         }
         build()
@@ -58,6 +59,11 @@ class SetupActivity : Activity() {
             val c = FlowPrefs.count(this).coerceAtLeast(s + 1)
             FlowPrefs.save(this, s, c); refresh()
         })
+        root.addView(label("Style"))
+        val modes = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        modes.addView(Button(this).apply { text = "Ribbons"; isAllCaps = false; layoutParams = LinearLayout.LayoutParams(0, (48 * d).toInt(), 1f); setOnClickListener { FlowPrefs.saveMode(this@SetupActivity, 0); refresh() } })
+        modes.addView(Button(this).apply { text = "Tiles"; isAllCaps = false; layoutParams = LinearLayout.LayoutParams(0, (48 * d).toInt(), 1f); setOnClickListener { FlowPrefs.saveMode(this@SetupActivity, 1); refresh() } })
+        root.addView(modes)
         root.addView(btn("Set as live wallpaper", Color.rgb(45, 125, 255)) { applyWallpaper() })
         setContentView(ScrollView(this).apply { addView(root) })
         refresh()
@@ -65,7 +71,7 @@ class SetupActivity : Activity() {
 
     private fun refresh() {
         val s = FlowPrefs.slot(this); val c = FlowPrefs.count(this)
-        status.text = "This phone: " + FlowPrefs.NAMES[s] + "   Phones in the row: " + c
+        status.text = "This phone: " + FlowPrefs.NAMES[s] + "   Phones in the row: " + c + "   Style: " + (if (FlowPrefs.mode(this) == 1) "Tiles" else "Ribbons")
     }
 
     private fun applyWallpaper() {
