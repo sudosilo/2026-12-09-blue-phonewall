@@ -87,7 +87,7 @@ class TileRenderer(private val density: Float, private val flow: FlowRenderer) {
             for (i in iStart..iEnd) for (j in 0..jEnd) {
                 val gx = (i + 0.5) * s
                 val cx = ((gx - x0) * unit).toFloat()
-                val cy = ((j + 0.5) * S)
+                val cy = ((j + 0.5) * S).toFloat()
                 val oNew = squarePattern(pNew, i, j, epoch)
                 val oOld = squarePattern(pOld, i, j, epoch - 1)
                 var angle = oNew * 90f
