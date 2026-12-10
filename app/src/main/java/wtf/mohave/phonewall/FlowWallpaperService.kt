@@ -17,7 +17,7 @@ class FlowWallpaperService : WallpaperService() {
         private val handler = Handler(Looper.getMainLooper())
         private val renderer = FlowRenderer(resources.displayMetrics.density)
         @Volatile private var live = false
-        @Volatile private var frozenMs = System.currentTimeMillis()
+        @Volatile private var frozenMs = ClockSync.now()
         @Volatile private var checking = true
         private var visible = false
         private var w = 0
@@ -30,8 +30,9 @@ class FlowWallpaperService : WallpaperService() {
         }
         private val checker = Thread {
             while (checking) {
+                ClockSync.maybeSync()
                 val ok = vpnUp() && vncUp()
-                if (live && !ok) frozenMs = System.currentTimeMillis()
+                if (live && !ok) frozenMs = ClockSync.now()
                 live = ok
                 try { Thread.sleep(4000) } catch (e: InterruptedException) { break }
             }
@@ -77,7 +78,7 @@ class FlowWallpaperService : WallpaperService() {
             val holder = surfaceHolder
             val c = try { if (android.os.Build.VERSION.SDK_INT >= 26) holder.lockHardwareCanvas() else holder.lockCanvas() } catch (e: Exception) { try { holder.lockCanvas() } catch (e2: Exception) { null } } ?: return
             try {
-                val ms = if (live) System.currentTimeMillis() else frozenMs
+                val ms = if (live) ClockSync.now() else frozenMs
                 renderer.draw(c, w, h, FlowPrefs.slot(this@FlowWallpaperService), FlowPrefs.count(this@FlowWallpaperService), ms, live)
             } finally {
                 holder.unlockCanvasAndPost(c)
