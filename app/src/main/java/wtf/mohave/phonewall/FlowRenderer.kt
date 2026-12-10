@@ -79,10 +79,11 @@ class FlowRenderer(private val density: Float) {
         return ((r.base + r.amp * sin(a) + r.amp * 0.3 * sin(b)) * h).toFloat()
     }
 
-    fun draw(c: Canvas, w: Int, h: Int, slotIn: Int, countIn: Int, ms: Long) {
+    fun draw(c: Canvas, w: Int, h: Int, slotIn: Int, countIn: Int, ms: Long, live: Boolean = true) {
         val count = countIn.coerceAtLeast(1)
         val slot = slotIn.coerceIn(0, count - 1)
-        val t = (ms % 3_600_000_000L) / 1000.0
+        val ts = (ms % 3_600_000_000L) / 1000.0
+        val t = ts * 0.2
         val own = colorFor(slot, count)
         val left = if (slot > 0) mix(colorFor(slot - 1, count), own, 0.5f) else own
         val right = if (slot < count - 1) mix(own, colorFor(slot + 1, count), 0.5f) else own
@@ -96,6 +97,9 @@ class FlowRenderer(private val density: Float) {
             floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), haze)
 
+        if (!live) {
+            c.drawColor(Color.argb(70, 255, 255, 255))
+        }
         val x0 = slot * (1.0 + gap)
         val span = count * (1.0 + gap) - gap
         val step = (6f * density).coerceAtLeast(4f)
@@ -114,8 +118,9 @@ class FlowRenderer(private val density: Float) {
             c.drawPath(path, glow)
             c.drawPath(path, core)
 
+            if (!live) continue
             val cycle = span + 1.6
-            val raw = (t * r.sparkSpeed + r.sparkOffset) / cycle
+            val raw = (ts * r.sparkSpeed + r.sparkOffset) / cycle
             val frac = raw - floor(raw)
             val head = if (r.sparkDir > 0) frac * cycle - 0.8 else span + 0.8 - frac * cycle
             val tail = 0.45

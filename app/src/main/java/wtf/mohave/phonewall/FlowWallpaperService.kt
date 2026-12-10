@@ -1,9 +1,14 @@
 package wtf.mohave.phonewall
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Handler
 import android.os.Looper
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
+import java.net.InetSocketAddress
+import java.net.Socket
 
 class FlowWallpaperService : WallpaperService() {
     override fun onCreateEngine(): Engine = FlowEngine()
@@ -11,12 +16,38 @@ class FlowWallpaperService : WallpaperService() {
     inner class FlowEngine : Engine() {
         private val handler = Handler(Looper.getMainLooper())
         private val renderer = FlowRenderer(resources.displayMetrics.density)
+        @Volatile private var live = false
+        @Volatile private var frozenMs = System.currentTimeMillis()
+        @Volatile private var checking = true
         private var visible = false
         private var w = 0
         private var h = 0
         private val tick = object : Runnable {
-            override fun run() { frame(); if (visible) handler.postDelayed(this, 33) }
+            override fun run() {
+                frame()
+                if (visible) handler.postDelayed(this, if (live) 33L else 1000L)
+            }
         }
+        private val checker = Thread {
+            while (checking) {
+                val ok = vpnUp() && vncUp()
+                if (live && !ok) frozenMs = System.currentTimeMillis()
+                live = ok
+                try { Thread.sleep(4000) } catch (e: InterruptedException) { break }
+            }
+        }
+
+        init { checker.isDaemon = true; checker.start() }
+
+        private fun vpnUp(): Boolean = try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            @Suppress("DEPRECATION")
+            cm.allNetworks.any { n -> cm.getNetworkCapabilities(n)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true }
+        } catch (e: Exception) { false }
+
+        private fun vncUp(): Boolean = try {
+            Socket().use { s -> s.connect(InetSocketAddress("127.0.0.1", 5900), 500); true }
+        } catch (e: Exception) { false }
 
         override fun onVisibilityChanged(v: Boolean) {
             visible = v
@@ -35,6 +66,8 @@ class FlowWallpaperService : WallpaperService() {
         }
 
         override fun onDestroy() {
+            checking = false
+            checker.interrupt()
             handler.removeCallbacks(tick)
             super.onDestroy()
         }
@@ -44,7 +77,8 @@ class FlowWallpaperService : WallpaperService() {
             val holder = surfaceHolder
             val c = try { holder.lockCanvas() } catch (e: Exception) { null } ?: return
             try {
-                renderer.draw(c, w, h, FlowPrefs.slot(this@FlowWallpaperService), FlowPrefs.count(this@FlowWallpaperService), System.currentTimeMillis())
+                val ms = if (live) System.currentTimeMillis() else frozenMs
+                renderer.draw(c, w, h, FlowPrefs.slot(this@FlowWallpaperService), FlowPrefs.count(this@FlowWallpaperService), ms, live)
             } finally {
                 holder.unlockCanvasAndPost(c)
             }
