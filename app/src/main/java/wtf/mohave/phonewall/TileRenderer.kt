@@ -26,7 +26,7 @@ class TileRenderer(private val density: Float, private val flow: FlowRenderer) {
         return x and Long.MAX_VALUE
     }
 
-    private fun gridFor(epoch: Long): Int = ((epoch / 4) % 2).toInt()
+    private fun gridFor(epoch: Long): Int = ((epoch / 3) % 4).toInt()
 
     private fun squarePattern(p: Int, i: Long, j: Long, epoch: Long): Int = when (p) {
         0 -> ((i + j) and 1L).toInt()
@@ -74,7 +74,7 @@ class TileRenderer(private val density: Float, private val flow: FlowRenderer) {
         val pNew = patternFor(epoch)
         val pOld = patternFor(epoch - 1)
         val spinBucket = floor(t / 2.5).toLong()
-        if (grid == 0) {
+        if (grid != 1) {
             val s = 1.0 / 6.0
             val S = (s * unit).toFloat()
             glow.strokeWidth = S * 0.22f; core.strokeWidth = (2.6f * density).coerceAtLeast(S * 0.05f)
@@ -102,8 +102,21 @@ class TileRenderer(private val density: Float, private val flow: FlowRenderer) {
                 c.drawRect(-S / 2, -S / 2, S / 2, S / 2, edge)
                 for (pass in 0..1) {
                     val p = if (pass == 0) glow else core
-                    oval.set(-S, -S, 0f, 0f); c.drawArc(oval, 0f, 90f, false, p)
-                    oval.set(0f, 0f, S, S); c.drawArc(oval, 180f, 90f, false, p)
+                    when (grid) {
+                        0 -> {
+                            oval.set(-S, -S, 0f, 0f); c.drawArc(oval, 0f, 90f, false, p)
+                            oval.set(0f, 0f, S, S); c.drawArc(oval, 180f, 90f, false, p)
+                        }
+                        2 -> {
+                            c.drawLine(-S / 2, -S / 2, S / 2, S / 2, p)
+                        }
+                        else -> {
+                            for (rr in floatArrayOf(S * 0.25f, S * 0.75f)) {
+                                oval.set(-S / 2 - rr, -S / 2 - rr, -S / 2 + rr, -S / 2 + rr); c.drawArc(oval, 0f, 90f, false, p)
+                                oval.set(S / 2 - rr, S / 2 - rr, S / 2 + rr, S / 2 + rr); c.drawArc(oval, 180f, 90f, false, p)
+                            }
+                        }
+                    }
                 }
                 c.restore()
             }
