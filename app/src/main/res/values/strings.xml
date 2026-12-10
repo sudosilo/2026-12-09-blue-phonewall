@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Phonewall</string>
+    <string name="wall_desc">Flowing colors that line up across phones placed side by side</string>
+</resources>

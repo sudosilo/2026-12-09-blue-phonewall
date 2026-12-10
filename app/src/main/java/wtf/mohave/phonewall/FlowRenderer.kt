@@ -1,0 +1,142 @@
+package wtf.mohave.phonewall
+
+import android.content.Context
+import android.graphics.BlurMaskFilter
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Shader
+import kotlin.math.PI
+import kotlin.math.floor
+import kotlin.math.sin
+
+object FlowPrefs {
+    const val FILE = "phonewall"
+    val PALETTE = intArrayOf(
+        0xFFFF8A28.toInt(), 0xFF2D7DFF.toInt(), 0xFF26C474.toInt(),
+        0xFF9B5CFF.toInt(), 0xFFFF4D5E.toInt(), 0xFFFFC21A.toInt()
+    )
+    val NAMES = arrayOf("Orange", "Blue", "Green", "Purple", "Red", "Yellow")
+    fun slot(c: Context) = c.getSharedPreferences(FILE, 0).getInt("slot", 0)
+    fun count(c: Context) = c.getSharedPreferences(FILE, 0).getInt("count", 3)
+    fun save(c: Context, slot: Int, count: Int) {
+        c.getSharedPreferences(FILE, 0).edit().putInt("slot", slot).putInt("count", count).apply()
+    }
+}
+
+class FlowRenderer(private val density: Float) {
+    private val gap = 0.10
+    private val ribbons = (0 until 9).map { k ->
+        val r = java.util.Random(7L + k * 31L)
+        Ribbon(
+            base = 0.12 + 0.09 * k,
+            amp = 0.05 + 0.03 * r.nextDouble(),
+            lam = 1.6 + 1.6 * r.nextDouble(),
+            phase = r.nextDouble() * 2 * PI,
+            speed = (0.10 + 0.12 * r.nextDouble()) * (if (k % 2 == 0) 1 else -1),
+            sparkSpeed = 0.35 + 0.35 * r.nextDouble(),
+            sparkOffset = r.nextDouble() * 10.0,
+            sparkDir = if (k % 2 == 0) 1 else -1,
+            tint = if (k % 3 == 0) Color.rgb(220, 236, 255) else Color.WHITE
+        )
+    }
+    private val bg = Paint()
+    private val haze = Paint()
+    private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 16f * density; strokeCap = Paint.Cap.ROUND
+        maskFilter = BlurMaskFilter(10f * density, BlurMaskFilter.Blur.NORMAL)
+    }
+    private val core = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 3f * density; strokeCap = Paint.Cap.ROUND
+    }
+    private val spark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND
+    }
+    private val sparkHead = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        maskFilter = BlurMaskFilter(14f * density, BlurMaskFilter.Blur.NORMAL)
+    }
+    private val path = Path()
+
+    private class Ribbon(
+        val base: Double, val amp: Double, val lam: Double, val phase: Double, val speed: Double,
+        val sparkSpeed: Double, val sparkOffset: Double, val sparkDir: Int, val tint: Int
+    )
+
+    private fun mix(a: Int, b: Int, u: Float): Int = Color.rgb(
+        (Color.red(a) + (Color.red(b) - Color.red(a)) * u).toInt(),
+        (Color.green(a) + (Color.green(b) - Color.green(a)) * u).toInt(),
+        (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * u).toInt()
+    )
+
+    private fun colorFor(slot: Int, count: Int): Int =
+        FlowPrefs.PALETTE[((slot % FlowPrefs.PALETTE.size) + FlowPrefs.PALETTE.size) % FlowPrefs.PALETTE.size]
+
+    private fun ribbonY(r: Ribbon, gx: Double, t: Double, h: Int): Float {
+        val a = 2 * PI * gx / r.lam + r.phase + t * r.speed
+        val b = 2 * PI * gx / (r.lam * 0.37) + r.phase * 1.7 - t * r.speed * 0.6
+        return ((r.base + r.amp * sin(a) + r.amp * 0.3 * sin(b)) * h).toFloat()
+    }
+
+    fun draw(c: Canvas, w: Int, h: Int, slotIn: Int, countIn: Int, ms: Long) {
+        val count = countIn.coerceAtLeast(1)
+        val slot = slotIn.coerceIn(0, count - 1)
+        val t = (ms % 3_600_000_000L) / 1000.0
+        val own = colorFor(slot, count)
+        val left = if (slot > 0) mix(colorFor(slot - 1, count), own, 0.5f) else own
+        val right = if (slot < count - 1) mix(own, colorFor(slot + 1, count), 0.5f) else own
+        val e = (0.20 + 0.10 * sin(t * 0.7)).toFloat()
+        val e2 = (0.20 + 0.10 * sin(t * 0.7 + 2.0)).toFloat()
+        bg.shader = LinearGradient(0f, 0f, w.toFloat(), 0f,
+            intArrayOf(left, own, own, right), floatArrayOf(0f, e, 1f - e2, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bg)
+        haze.shader = LinearGradient(0f, 0f, 0f, h.toFloat(),
+            intArrayOf(Color.argb(70, 255, 255, 255), Color.argb(0, 255, 255, 255), Color.argb(40, 0, 0, 0)),
+            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), haze)
+
+        val x0 = slot * (1.0 + gap)
+        val span = count * (1.0 + gap) - gap
+        val step = (6f * density).coerceAtLeast(4f)
+        for (r in ribbons) {
+            path.reset()
+            var x = -step
+            var first = true
+            while (x <= w + step) {
+                val gx = x0 + x / w
+                val y = ribbonY(r, gx, t, h)
+                if (first) { path.moveTo(x, y); first = false } else path.lineTo(x, y)
+                x += step
+            }
+            glow.color = Color.argb(90, Color.red(r.tint), Color.green(r.tint), Color.blue(r.tint))
+            core.color = Color.argb(215, Color.red(r.tint), Color.green(r.tint), Color.blue(r.tint))
+            c.drawPath(path, glow)
+            c.drawPath(path, core)
+
+            val cycle = span + 1.6
+            val raw = (t * r.sparkSpeed + r.sparkOffset) / cycle
+            val frac = raw - floor(raw)
+            val head = if (r.sparkDir > 0) frac * cycle - 0.8 else span + 0.8 - frac * cycle
+            val tail = 0.45
+            val segs = 24
+            for (i in 0 until segs) {
+                val f0 = i / segs.toDouble()
+                val f1 = (i + 1) / segs.toDouble()
+                val ga = head - r.sparkDir * tail * (1 - f0)
+                val gb = head - r.sparkDir * tail * (1 - f1)
+                val xa = ((ga - x0) * w).toFloat()
+                val xb = ((gb - x0) * w).toFloat()
+                if ((xa < -20 && xb < -20) || (xa > w + 20 && xb > w + 20)) continue
+                spark.strokeWidth = (2f + 5f * f1.toFloat()) * density
+                spark.color = Color.argb((40 + 215 * f1 * f1).toInt(), 255, 255, 255)
+                c.drawLine(xa, ribbonY(r, ga, t, h), xb, ribbonY(r, gb, t, h), spark)
+            }
+            val hx = ((head - x0) * w).toFloat()
+            if (hx > -40 && hx < w + 40) {
+                sparkHead.color = Color.argb(230, 235, 245, 255)
+                c.drawCircle(hx, ribbonY(r, head, t, h), 9f * density, sparkHead)
+            }
+        }
+    }
+}
