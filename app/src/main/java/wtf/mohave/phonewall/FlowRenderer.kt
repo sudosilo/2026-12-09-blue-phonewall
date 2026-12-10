@@ -35,7 +35,7 @@ class FlowRenderer(private val density: Float) {
             amp = 0.05 + 0.03 * r.nextDouble(),
             lam = 1.6 + 1.6 * r.nextDouble(),
             phase = r.nextDouble() * 2 * PI,
-            speed = (0.10 + 0.12 * r.nextDouble()) * (if (k % 2 == 0) 1 else -1),
+            speed = (0.05 + 0.06 * r.nextDouble()) * (if (k % 2 == 0) 1 else -1),
             sparkSpeed = 0.35 + 0.35 * r.nextDouble(),
             sparkOffset = r.nextDouble() * 10.0,
             sparkDir = if (k % 2 == 0) 1 else -1,
@@ -86,8 +86,8 @@ class FlowRenderer(private val density: Float) {
         val own = colorFor(slot, count)
         val left = if (slot > 0) mix(colorFor(slot - 1, count), own, 0.5f) else own
         val right = if (slot < count - 1) mix(own, colorFor(slot + 1, count), 0.5f) else own
-        val e = (0.20 + 0.10 * sin(t * 0.7)).toFloat()
-        val e2 = (0.20 + 0.10 * sin(t * 0.7 + 2.0)).toFloat()
+        val e = (0.22 + 0.115 * sin(t * 0.7)).toFloat()
+        val e2 = (0.22 + 0.115 * sin(t * 0.7 + 2.0)).toFloat()
         bg.shader = LinearGradient(0f, 0f, w.toFloat(), 0f,
             intArrayOf(left, own, own, right), floatArrayOf(0f, e, 1f - e2, 1f), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bg)
